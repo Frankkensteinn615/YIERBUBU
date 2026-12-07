@@ -645,6 +645,25 @@ pub fn set_pet_preference(
     saved.map_err(|error| error.to_string())
 }
 
+/// 设置窗口点按钮时，让主窗口立刻演一段指定动作。
+#[tauri::command]
+pub fn trigger_pet_idle(window: WebviewWindow, kind: String) -> Result<(), String> {
+    if window.label() != "settings" {
+        return Err("请从桌宠设置触发动作".into());
+    }
+    const IDLE_KINDS: [&str; 10] = [
+        "tea", "boba", "stretch", "whistle", "makeup", "nosePick", "fishing", "phone", "sleep",
+        "normal",
+    ];
+    if !IDLE_KINDS.contains(&kind.as_str()) {
+        return Err("不认识这个动作".into());
+    }
+    window
+        .app_handle()
+        .emit_to("main", "pet-idle", kind)
+        .map_err(|error| error.to_string())
+}
+
 #[tauri::command]
 pub fn start_pet_dragging(window: WebviewWindow) -> Result<(), String> {
     if window.label() != "main" {

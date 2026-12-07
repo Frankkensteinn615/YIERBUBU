@@ -275,6 +275,54 @@ h2 {
   color: #9c322e;
 }
 
+.action-hint {
+  margin: 6px 0 0;
+  color: #725347;
+  font-size: 12px;
+}
+
+.action-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.action-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 4px;
+}
+
+.action-grid button,
+.action-reset {
+  padding: 5px 11px;
+  border: 1px solid #e3d4cd;
+  border-radius: 999px;
+  background: #f3e8e0;
+  color: #432c25;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.action-reset {
+  padding: 3px 10px;
+  font-size: 12px;
+}
+
+.action-grid button:hover,
+.action-reset:hover { background: #ecdbd1; }
+
+.action-grid button:focus-visible,
+.action-reset:focus-visible { outline: 2px solid #70493d; outline-offset: 2px; }
+
+.action-grid button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 #game-mode .switch-row { padding: 0 0 6px; }
 #game-mode-active { margin: 0; }
 #game-mode-status:empty { margin: 0; }

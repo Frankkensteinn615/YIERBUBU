@@ -135,6 +135,8 @@ type RestReminder =
   | { phase: 'rubbing'; respondBy: number | null }
   | { phase: 'closing'; rubbingElapsedMs: number; stretch: boolean }
   | { phase: 'stretching' };
+// 设置窗口里能手动点的状态；normal 表示收起动作、回到普通坐姿。
+type ManualIdle = IdleKind | 'normal';
 
 const shortIdleActions = {
   tea: { durationMs: teaDurationMs, weight: 2 },
@@ -160,11 +162,14 @@ function isShortIdle(kind: string): kind is ShortIdleKind {
   return Object.hasOwn(shortIdleActions, kind);
 }
 
+function idleAvailable(kind: IdleKind, character: Character): boolean {
+  if (!isShortIdle(kind)) return true;
+  const action = shortIdleActions[kind];
+  return !('ready' in action) || action.ready(character);
+}
+
 function pickShortIdle(character: Character): ShortIdleKind {
-  const available = shortIdleKinds.filter(kind => {
-    const action = shortIdleActions[kind];
-    return action.weight > 0 && (!('ready' in action) || action.ready(character));
-  });
+  const available = shortIdleKinds.filter(kind => shortIdleActions[kind].weight > 0 && idleAvailable(kind, character));
   let draw = Math.random() * available.reduce((total, kind) => total + shortIdleActions[kind].weight, 0);
   for (const kind of available) {
     draw -= shortIdleActions[kind].weight;
@@ -621,6 +626,11 @@ async function startBearScene(
     }
   }
 
+  // 设置里手动触发的短动作要完整播完，期间键鼠活动只刷新时间、不打断。
+  let manualPreview = false;
+  // 角色交接没结束前先存着，等新角色站好再播，避免动作落到旧角色身上。
+  let pendingManualIdle: IdleKind | null = null;
+
   function setProjectionEnabled(enabled: boolean): void {
     projectionEnabled = enabled;
     if (!enabled) clearKeyProjections();
@@ -708,8 +718,55 @@ async function startBearScene(
     status.textContent = restReminder?.phase === 'rubbing' ? restReminderAnnouncement : `${character}${idleDescriptions[kind]}`;
   }
 
+  function startManualIdle(kind: IdleKind): void {
+    // 直接切进新状态：旧状态没有能接上的退出姿势，硬切比叠一层残影干净。
+    idleExit = null;
+    pendingSleep = false;
+    manualPreview = isShortIdle(kind);
+    lastActivityAt = performance.now();
+    shortIdleAttemptedForAt = lastActivityAt;
+    shortIdleDelayMs = randomShortIdleDelay();
+    startIdle(kind, lastActivityAt);
+    scheduleIdleTick(lastActivityAt);
+  }
+
+  function requestIdle(kind: ManualIdle): void {
+    if (document.hidden || exitStartedAt !== null) return;
+    pendingManualIdle = null;
+    manualPreview = false;
+    if (kind === 'normal') {
+      // 手动触发的状态不会自己结束，用「回到坐姿」让它按正常退出动画收尾。
+      wakeFromIdle(true);
+      render();
+      scheduleMotion();
+      return;
+    }
+    if (!idleAvailable(kind, selectedCharacter)) return;
+    endEntrance();
+    if (characterSwitch) {
+      pendingManualIdle = kind;
+      return;
+    }
+    finishRestReminder(performance.now());
+    if (stopHeadRub()) scheduleMotion();
+    if (stopCheekPinch(true)) scheduleMotion();
+    finishKeyTap(false);
+    canvas.classList.remove('head-rub-hover');
+    startManualIdle(kind);
+    render();
+    scheduleMotion();
+  }
+
+  function flushPendingManualIdle(): void {
+    if (pendingManualIdle === null) return;
+    const kind = pendingManualIdle;
+    pendingManualIdle = null;
+    if (idleAvailable(kind, character)) startManualIdle(kind);
+  }
+
   function beginIdleExit(now: number, queueSleep = false, keepManual = true): void {
     if (!activeIdle) return;
+    manualPreview = false;
     const elapsedMs = now - activeIdle.startedAt;
     const manual = keepManual && Boolean(activeIdle.manual);
     if (isShortIdle(activeIdle.kind)) lastShortIdleEndedAt = now;
@@ -1001,6 +1058,7 @@ async function startBearScene(
       characterSwitch = null;
       updateSceneLabel();
       status.textContent = `已选择${character}`;
+      flushPendingManualIdle();
     }
     // 快速切回时先完成当前交接，再按最后一次选择继续。
     if (!characterSwitch && selectedCharacter !== character && !currentDeskIdleAt(now)
@@ -1078,6 +1136,7 @@ async function startBearScene(
     lastActivityAt = now;
     if (!force && isManualInteractionActive()) return;
     pendingSleep = false;
+    if (manualPreview) return;
     if (activeIdle !== null) {
       beginIdleExit(now, false, false);
       scheduleIdleTick(now);
@@ -1093,6 +1152,8 @@ async function startBearScene(
     if (selectedCharacter === next) return;
     endEntrance();
     finishRestReminder(performance.now());
+    manualPreview = false;
+    pendingManualIdle = null;
     wakeFromIdle(true);
     if (stopHeadRub()) scheduleMotion();
     if (stopCheekPinch(true)) scheduleMotion();
@@ -1822,6 +1883,9 @@ async function startBearScene(
         syncVisibility();
       });
     }
+    void petWindow.listen<ManualIdle>('pet-idle', ({ payload }) => {
+      requestIdle(payload);
+    });
     void petWindow.listen<PetAction>('pet-input', ({ payload }) => {
       if (payload.kind === 'reset') nativeMouse = false;
       if (!inputEnabled || isHidden() || exitStartedAt !== null) return;

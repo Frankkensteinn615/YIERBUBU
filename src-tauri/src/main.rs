@@ -80,6 +80,7 @@ fn main() {
             desktop::set_autostart,
             desktop::open_pet_settings,
             desktop::open_pet_menu,
+            desktop::trigger_pet_idle,
             desktop::start_pet_dragging,
             updater::check_for_updates,
             updater::get_update_state,

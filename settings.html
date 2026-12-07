@@ -121,6 +121,26 @@
             </fieldset>
             <p id="rest-reminder-rule">转椅摸鱼或偷偷玩手机时，重新计时。</p>
           </section>
+          <section id="action-section" aria-labelledby="actions-title">
+            <div class="action-head">
+              <h2 id="actions-title">动作</h2>
+              <button type="button" class="action-reset" data-idle="normal">回到坐姿</button>
+            </div>
+            <p class="action-hint">点按钮让桌宠立刻演一遍。摸鱼、玩手机、打瞌睡会一直待着，直到你动键鼠；设置窗口挡住桌宠时，挪开就能看见。</p>
+            <div class="action-grid" id="pet-actions">
+              <button type="button" data-idle="tea">🍵 喝热茶</button>
+              <button type="button" data-idle="boba">🧋 喝珍珠奶茶</button>
+              <button type="button" data-idle="stretch">🙌 伸懒腰</button>
+              <button type="button" data-idle="whistle">🎵 吹口哨</button>
+              <button type="button" data-idle="makeup">🎀 补妆</button>
+              <button type="button" data-idle="nosePick">👃 抠鼻屎</button>
+            </div>
+            <div class="action-grid" id="pet-long-actions">
+              <button type="button" data-idle="fishing">🎣 转椅摸鱼</button>
+              <button type="button" data-idle="phone">📱 偷偷玩手机</button>
+              <button type="button" data-idle="sleep">💤 趴桌打瞌睡</button>
+            </div>
+          </section>
         </fieldset>
         <p role="status" id="settings-status" hidden></p>
       </form>

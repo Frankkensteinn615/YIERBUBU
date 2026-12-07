@@ -1,4 +1,5 @@
 import './settings.css';
+import type { Character } from './bearScene';
 import {
   defaultRestReminder,
   formatVersion,
@@ -23,6 +24,9 @@ const updateCheckAction = document.querySelector<HTMLButtonElement>('#update-che
 const updateCheckLatest = document.querySelector<HTMLSpanElement>('#update-check-latest')!;
 const updateMessage = document.querySelector<HTMLParagraphElement>('#update-message')!;
 const updateModeSelect = document.querySelector<HTMLSelectElement>('#update-mode')!;
+const actionsSection = document.querySelector<HTMLElement>('#action-section')!;
+const actionButtons = [...actionsSection.querySelectorAll<HTMLButtonElement>('button[data-idle]')];
+let currentCharacter: Character = '一二';
 const ranges = (['scale', 'opacity'] as const).map((kind) => ({
   kind,
   input: document.querySelector<HTMLInputElement>(`#pet-${kind}`)!,
@@ -166,7 +170,18 @@ function displayRestReminder(preferences: RestReminderPreferences): void {
   updateRestReminderOptions();
 }
 
+// 补妆只有一二会，抠鼻屎只有布布会，其余动作两个角色都能演。
+function refreshActionAvailability(): void {
+  for (const button of actionButtons) {
+    const only = button.dataset.idle === 'makeup' ? '一二' : button.dataset.idle === 'nosePick' ? '布布' : null;
+    button.disabled = only !== null && only !== currentCharacter;
+    if (only) button.title = `只有${only}会这个动作`;
+  }
+}
+
 function displayPreferences(preferences: PetPreferences, overFullscreen?: boolean): void {
+  currentCharacter = preferences.character;
+  refreshActionAvailability();
   for (const { kind, input, output } of ranges) {
     input.value = String(preferences[kind]);
     displayPercentage(input, output);
@@ -417,12 +432,27 @@ form.addEventListener('change', (event) => {
   }
   const change = preferenceFor(event.target);
   if (!change) return;
+  if (change.kind === 'character') {
+    currentCharacter = change.value;
+    refreshActionAvailability();
+  }
   saving = saving.then(async () => {
     const ok = await savePreference(change);
     if (ok && change.kind === 'updateMode' && change.value === 'auto') {
       void runUpdateCheck();
     }
   });
+});
+
+actionsSection.addEventListener('click', async (event) => {
+  const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('button[data-idle]') : null;
+  if (!button || !tauri) return;
+  try {
+    await tauri.core.invoke('trigger_pet_idle', { kind: button.dataset.idle });
+    status.hidden = true;
+  } catch (error) {
+    showError('触发动作失败。', error);
+  }
 });
 
 void tauri?.window.getCurrentWindow().listen<PetPreferences>('pet-preferences', ({ payload }) => {
