@@ -288,6 +288,21 @@ h2 {
   gap: 8px;
 }
 
+.action-group {
+  margin: 10px 0 0;
+}
+
+.action-group h3 {
+  margin: 0;
+  color: #5e4136;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.action-group .action-grid {
+  margin: 6px 0 0;
+}
+
 .action-grid {
   display: flex;
   flex-wrap: wrap;

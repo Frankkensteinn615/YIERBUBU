@@ -626,8 +626,6 @@ async function startBearScene(
     }
   }
 
-  // 设置里手动触发的短动作要完整播完，期间键鼠活动只刷新时间、不打断。
-  let manualPreview = false;
   // 角色交接没结束前先存着，等新角色站好再播，避免动作落到旧角色身上。
   let pendingManualIdle: IdleKind | null = null;
 
@@ -720,9 +718,9 @@ async function startBearScene(
 
   function startManualIdle(kind: IdleKind): void {
     // 直接切进新状态：旧状态没有能接上的退出姿势，硬切比叠一层残影干净。
+    // 长待机不标 manual：动键鼠就该把它唤醒，和随机触发时一致。
     idleExit = null;
     pendingSleep = false;
-    manualPreview = isShortIdle(kind);
     lastActivityAt = performance.now();
     shortIdleAttemptedForAt = lastActivityAt;
     shortIdleDelayMs = randomShortIdleDelay();
@@ -733,9 +731,9 @@ async function startBearScene(
   function requestIdle(kind: ManualIdle): void {
     if (document.hidden || exitStartedAt !== null) return;
     pendingManualIdle = null;
-    manualPreview = false;
     if (kind === 'normal') {
       // 手动触发的状态不会自己结束，用「回到坐姿」让它按正常退出动画收尾。
+      finishRestReminder(performance.now());
       wakeFromIdle(true);
       render();
       scheduleMotion();
@@ -745,6 +743,11 @@ async function startBearScene(
     endEntrance();
     if (characterSwitch) {
       pendingManualIdle = kind;
+      return;
+    }
+    // 短动作走菜单用的同一条 triggerInteraction，行为保持一致。
+    if (isShortIdle(kind)) {
+      triggerInteraction(kind);
       return;
     }
     finishRestReminder(performance.now());
@@ -761,12 +764,11 @@ async function startBearScene(
     if (pendingManualIdle === null) return;
     const kind = pendingManualIdle;
     pendingManualIdle = null;
-    if (idleAvailable(kind, character)) startManualIdle(kind);
+    if (idleAvailable(kind, character)) requestIdle(kind);
   }
 
   function beginIdleExit(now: number, queueSleep = false, keepManual = true): void {
     if (!activeIdle) return;
-    manualPreview = false;
     const elapsedMs = now - activeIdle.startedAt;
     const manual = keepManual && Boolean(activeIdle.manual);
     if (isShortIdle(activeIdle.kind)) lastShortIdleEndedAt = now;
@@ -1136,7 +1138,6 @@ async function startBearScene(
     lastActivityAt = now;
     if (!force && isManualInteractionActive()) return;
     pendingSleep = false;
-    if (manualPreview) return;
     if (activeIdle !== null) {
       beginIdleExit(now, false, false);
       scheduleIdleTick(now);
@@ -1152,7 +1153,6 @@ async function startBearScene(
     if (selectedCharacter === next) return;
     endEntrance();
     finishRestReminder(performance.now());
-    manualPreview = false;
     pendingManualIdle = null;
     wakeFromIdle(true);
     if (stopHeadRub()) scheduleMotion();

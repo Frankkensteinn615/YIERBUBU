@@ -651,9 +651,9 @@ pub fn trigger_pet_idle(window: WebviewWindow, kind: String) -> Result<(), Strin
     if window.label() != "settings" {
         return Err("请从桌宠设置触发动作".into());
     }
-    const IDLE_KINDS: [&str; 10] = [
-        "tea", "boba", "stretch", "whistle", "makeup", "nosePick", "fishing", "phone", "sleep",
-        "normal",
+    const IDLE_KINDS: [&str; 13] = [
+        "noodle", "drumstick", "tea", "boba", "cheekRub", "stretch", "whistle", "makeup",
+        "nosePick", "fishing", "phone", "sleep", "normal",
     ];
     if !IDLE_KINDS.contains(&kind.as_str()) {
         return Err("不认识这个动作".into());
